@@ -1,0 +1,48 @@
+# Single-View NoPoSplat Encoder Configuration
+# Default view=1, processes all inputs as single-view
+
+defaults:
+  - backbone: croco_single
+
+name: noposplat_single
+
+opacity_mapping:
+  initial: 0.0
+  final: 0.0
+  warm_up: 1
+
+num_monocular_samples: 32
+num_surfaces: 1
+predict_opacity: false
+
+gaussians_per_pixel: 1
+
+gaussian_adapter:
+  gaussian_scale_min: 0.3
+  gaussian_scale_max: 15.0
+  sh_degree: 2
+  unified_scale_fixed: true
+  fixed_scale_value: 0.75
+  geometry_parameterization: scale_rotation
+  precision_l_diag_eps: 1.0e-4
+
+d_feature: 128
+
+visualizer:
+  num_samples: 8
+  min_resolution: 256
+  export_ply: false
+
+apply_bounds_shim: true
+
+gs_params_head_type: linear
+pose_free: true
+pretrained_weights: ""
+predict_center: false
+center_offset_max_voxels: 0.25
+center_offset_bound: true
+center_offset_zero_init: true
+predict_scale: false
+scale_delta_max_log: 0.25
+scale_delta_bound: true
+scale_delta_zero_init: true

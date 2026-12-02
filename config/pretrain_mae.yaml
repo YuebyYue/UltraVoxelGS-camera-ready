@@ -1,0 +1,222 @@
+# 预训练配置 - MAE式Voxel重建
+# 
+# 用于训练encoder学习体素表征先验
+# 采用随机masking + VoxelReconHead的方式
+
+# Removed defaults composition to avoid Hydra complexity
+# All model parameters are now specified directly below
+
+# ====================================================================
+# 预训练基本模式
+# ====================================================================
+
+wandb:
+  project: noposplat
+  entity: scene-representation-group
+  name: mae_voxel_pretrain
+  mode: disabled  # 改为 'online' 来启用wandb logging
+
+mode: train
+
+# ====================================================================
+# 数据集配置 - Ultrasound + MAE masking
+# ====================================================================
+
+# MAE masking (Phase 1)
+mask_ratio: 0.3        # 30% voxel masking
+mask_type: random       # 随机masking策略
+
+data_loader:
+  train:
+    num_workers: 2        # 轻量GPU加载
+    persistent_workers: false
+    batch_size: 1         # 降低显存
+    seed: 1234
+  test:
+    num_workers: 0
+    persistent_workers: false
+    batch_size: 1
+    seed: 2345
+  val:
+    num_workers: 0
+    persistent_workers: false
+    batch_size: 1
+    seed: 3456
+
+dataset:
+  ultrasound:
+    name: ultrasound
+    # 基础尺寸：step5 R1 processed data uses target_res_hw=[88,160] (H,W)
+    original_image_shape: [88, 160]
+    input_image_shape: [88, 160]
+    background_color: [0.0, 0.0, 0.0]
+    cameras_are_circular: false
+    overfit_to_scene: null
+    
+    # 数据路径
+    root: null
+    patch_dir: blocks_sdw_intersection_gpu
+    max_views: -1
+    target_res: [88, 160]
+    num_views: 2
+    fixed_view_id: Null          # 固定视角，简化采样
+    blocks_method: sdw_intersection  # 使用 intersection 方法（更好的几何精度）
+    context_render_mode: slab_trilinear
+    context_render_slab_half_width_voxels: 1
+    
+    # MAE masking 配置传递到 DatasetUltrasoundCfg
+    mask_ratio: 0.3
+    mask_type: random
+    
+    # 视角采样器
+    view_sampler:
+      name: arbitrary
+      num_target_views: 1
+      num_context_views: 1
+
+# ====================================================================
+# 模型配置 - 预训练模式 (完整的noposplat_single配置)
+# ====================================================================
+
+model:
+  name: noposplat_single
+  
+  # Phase 2: 启用预训练模式
+  is_pretraining: true  # 关键！启用预训练分支
+  coord_loss_enabled: false
+  coord_loss_weight: 0.0
+  
+  # 基础参数
+  d_feature: 128
+  num_monocular_samples: 32
+  num_surfaces: 1
+  predict_opacity: false
+  gaussians_per_pixel: 1
+  gs_params_head_type: linear
+  pose_free: true
+  pretrained_weights: ""
+  
+  apply_bounds_shim: true
+  
+  # Opacity mapping
+  opacity_mapping:
+    initial: 0.0
+    final: 0.0
+    warm_up: 1
+  
+  # Gaussian adapter
+  gaussian_adapter:
+    gaussian_scale_min: 3.0
+    gaussian_scale_max: 15.0
+    sh_degree: 2
+  
+  # Visualizer
+  visualizer:
+    num_samples: 8
+    min_resolution: 256
+    export_ply: false
+  
+  # Backbone: CroCo for voxel
+  backbone:
+    name: croco_single
+    model: ViTLarge_BaseDecoder
+    patch_embed_cls: PatchEmbedVoxel
+    asymmetry_decoder: false
+    intrinsics_embed_loc: 'none'
+    intrinsics_embed_degree: 0
+    intrinsics_embed_type: 'token'
+  
+  # 预训练head配置 (新增)
+  head:
+    type: recon           # 使用重建head而非GS head
+    recon:
+      enabled: true
+      voxel_per_patch: 512
+      voxel_channels: 4
+      loss: l2            # MSE loss
+      weight: 1.0         # loss权重
+
+# ====================================================================
+# 优化器配置 - 预训练版本
+# ====================================================================
+
+optimizer:
+  lr: 1.0e-4              # 相对较高的学习率用于预训练
+  warm_up_steps: 500      # 较少的warm-up
+  backbone_lr_multiplier: 0.1
+  
+  # 梯度处理
+  grad_clip: 1.0          # 梯度裁剪
+
+# ====================================================================
+# 检查点配置
+# ====================================================================
+
+checkpointing:
+  load: null              # 从头开始
+  every_n_train_steps: 10000  # voxel-support render-only ckpt 很大，默认每1万步保存一次
+  save_top_k: 3           # 保存最好的3个checkpoint
+  save_weights_only: false  # 保存完整的state dict
+
+# ====================================================================
+# 训练配置
+# ====================================================================
+
+train:
+  # 预训练特定配置
+  max_steps: 10000        # 总训练步数
+  val_every_n_steps: 100  # 每100步验证一次
+  
+  # 损失权重和渲染配置
+  render_loss_weight: 1.0  # render-only 时等价于直接优化 image-space MSE
+  render_loss_disable: false  # 紧急关闭开关：true=禁用渲染loss计算
+  render_loss_no_grad: false  # render-only 训练需要梯度
+  
+  # 日志
+  print_log_every_n_steps: 10
+  checkpoint_frequency: 10000
+  log_recon_loss: true    # 记录重建loss
+  log_mask_stats: true    # 记录masking统计
+  
+  # 可视化
+  extended_visualization: true  # 保存可视化图表
+  vis_every_n_steps: 100
+  
+  # 其他
+  depth_mode: null
+  distiller: ''
+
+# ====================================================================
+# 验证配置
+# ====================================================================
+
+val:
+  compute_metrics: false  # 预训练不需要下游指标
+  save_outputs: false
+
+# ====================================================================
+# 预训练特定选项
+# ====================================================================
+
+pretrain:
+  voxel_render:
+    enabled: true
+    train_loss_enabled: true
+    loss_only: true
+    fail_fast: true
+    loss_weight: 1.0
+    mode: slab_trilinear
+    slab_half_width_voxels: 1
+    channel: 0
+
+  # 可视化输出
+  save_visualizations: true
+  vis_output_dir: ./pretrain_vis
+  
+  # 重建质量评估
+  compute_mae: true       # 计算MAE
+  compute_mse: true       # 计算MSE
+  
+  # 定期的toy run验证
+  run_toy_validation: false  # 改为true来每N步运行toy验证
+  toy_val_every_n_steps: 500

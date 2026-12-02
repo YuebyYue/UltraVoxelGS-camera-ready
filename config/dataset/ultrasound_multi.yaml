@@ -1,0 +1,38 @@
+# Ultrasound voxel-based dataset configuration - Multi-dataset version
+
+defaults:
+  - base_dataset
+  - view_sampler: arbitrary
+
+# Dataset name (must match DATASETS dict in src/dataset/__init__.py)
+name: ultrasound
+
+# Image dimensions (required by DatasetCfgCommon)
+original_image_shape: [320, 176]
+input_image_shape: [320, 176]
+
+# Multi-dataset mode: load from file
+# Automatically filters to keep only H2 datasets
+
+data_list_file: null
+# root:
+
+# root:
+# Patch directory name (relative to each root)
+patch_dir: blocks_sdw_intersection_gpu
+
+# Maximum number of views to load per dataset (None = load all)
+max_views: null
+
+# Target resolution for images [height, width]
+target_res: [320, 176]
+
+# View sampler configuration
+cameras_are_circular: false
+
+# Voxel masking configuration (MAE pretraining)
+mask_ratio: 0.0
+mask_type: random
+
+# Normalization key: which statistic to divide by ("p95", "max", "mean", "p50")
+norm_key: max

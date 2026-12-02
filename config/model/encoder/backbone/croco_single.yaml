@@ -1,0 +1,13 @@
+# Single-View CroCo backbone configuration
+# For single-view voxel processing (no cross-view attention)
+
+name: croco_single
+
+model: ViT_B_BaseDecoder
+patch_embed_cls: PatchEmbedVoxel
+asymmetry_decoder: false
+
+# For voxel input, intrinsics embedding should be disabled to avoid token mismatch
+intrinsics_embed_loc: 'none'
+intrinsics_embed_degree: 0
+intrinsics_embed_type: 'token'

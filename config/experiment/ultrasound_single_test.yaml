@@ -1,0 +1,88 @@
+# @package _global_
+# ============================================================
+# Ultrasound Single-View — TEST configuration
+# Usage:
+#   python -m src.main +experiment=ultrasound_single_test \
+#       +model.decoder.voxel_channels=129 \
+#       +model.disable_amp=true \
+#       checkpointing.load=PATH_TO_YOUR_CHECKPOINT.ckpt
+# ============================================================
+
+defaults:
+  - /dataset@_group_.ultrasound: ultrasound_multi
+  - override /model/encoder: noposplat_single
+  - override /model/encoder/backbone: croco_single
+  - override /loss: [mse,lpips]
+
+# ---------- mode ----------
+mode: test
+
+# ---------- wandb ----------
+wandb:
+  name: ultrasound_single_test
+  tags: [ultrasound, voxel-based, single-view, test]
+
+# ---------- model (same as training) ----------
+model:
+  encoder:
+    gs_params_head_type: linear
+    pose_free: true
+    intrinsics_embed_loc: none
+    intrinsics_embed_type: token
+    backbone:
+      patch_embed_cls: 'PatchEmbedVoxel'
+  decoder:
+    make_scale_invariant: true
+
+# ---------- dataset (same as training) ----------
+dataset:
+  ultrasound:
+    num_views: 4
+    view_sampler:
+      warm_up_steps: 0
+    patch_dir: blocks_intersection_method
+    target_res: [160, 88]
+    fixed_view_id: null
+    blocks_method: sdw_intersectioni
+    root: null
+# 
+    split: test
+    global_volume_test: false  # Cartesian volume test (disabled)
+    view_aligned_volume_test: true  # View-aligned volume test with averaging
+
+
+# ---------- test settings ----------
+test:
+  output_path: outputs/test
+  align_pose: false          # Ultrasound has precise poses; no optimisation needed
+  pose_align_steps: 100
+  rot_opt_lr: 0.005
+  trans_opt_lr: 0.005
+  compute_scores: true
+  save_image: true
+  save_video: false
+  save_compare: true         # Enable rich comparison images
+  post_optimization_enable: false
+  post_optimization_mode: harmonics
+  post_optimization_steps: 300
+  post_optimization_batch_size: 1
+  post_optimization_lr_harmonics: 0.001
+  post_optimization_lr_covariances: 0.00005
+  post_optimization_log_every: 50
+  post_optimization_eval_views: 8
+  post_optimization_covariance_reg_weight: 0.0001
+  fused_gaussian_cache_save_path: ""
+  fused_gaussian_cache_load_path: ""
+
+# ---------- data loader ----------
+data_loader:
+  test:
+    num_workers: 8
+    persistent_workers: false
+    batch_size: 1
+    seed: 2345
+
+# ---------- trainer ----------
+trainer:
+  max_steps: -1
+  val_check_interval: 100

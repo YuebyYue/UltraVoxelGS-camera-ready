@@ -1,0 +1,93 @@
+# @package _global_
+
+defaults:
+  - /dataset@_group_.ultrasound: ultrasound_multi
+  - override /model/encoder: noposplat_single  # Use single-view encoder
+  - override /model/encoder/backbone: croco_single  # Use single-view backbone
+  - override /loss: [mse]
+
+wandb:
+  name: ultrasound_voxel_single
+  tags: [ultrasound, voxel-based]
+
+model:
+  encoder:
+    # Single-view specific settings
+    gs_params_head_type: linear
+    pose_free: true
+    intrinsics_embed_loc: none
+    intrinsics_embed_type: token
+    # Backbone configuration
+    backbone:
+      patch_embed_cls: 'PatchEmbedVoxel'
+      
+  decoder:
+    make_scale_invariant: true
+
+dataset:
+  ultrasound:
+    num_views: 4
+    view_sampler:
+      warm_up_steps: 9375
+    patch_dir: blocks_intersection_method
+    target_res: [160, 88]
+    fixed_view_id: null  # null=random mode
+    blocks_method: sdw_intersectioni
+    multi_view_consistency: false     # multi-view consistency training (off by default)
+    multi_view_consistency_v2: false  # MVC v2: predict-then-merge (off by default)
+    consistency_n_views: 2            # number of consecutive views for MVC
+    consistency_n_views_min: 2        # lower bound when using random_range
+    consistency_n_views_mode: fixed   # fixed or random_range
+    consistency_target_sampling: sampled  # sampled, raw_interval_random, or gap_aware_hole (MVC-v2)
+    gap_target_probability: 0.8
+    gap_source_radius: 3
+    gap_source_same_group: false
+    dataset_cache_size: 1000000
+    cache_view_assets: true
+    preload_all_view_assets: false
+    preload_all_datasets_on_worker_start: true
+
+optimizer:
+  lr: 5e-5
+  warm_up_steps: 5000
+  backbone_lr_multiplier: 0.1
+  encoder_lr: 5e-5
+  decider_lr: 5e-5
+  head_lr: 5e-5
+
+data_loader:
+  train:
+    batch_size: 16
+    num_workers: 1
+  val:
+    num_workers: 0
+  test:
+    num_workers: 0
+
+trainer:
+  max_steps: 300000
+  val_check_interval: 100
+
+train:
+  validation_render_mode: view_aligned
+  consistency_beta_var_weight: 0.1
+  consistency_intensity_var_weight: 0.1
+  consistency_center_var_weight: 0.0
+  consistency_center_start_step: 10000
+  consistency_scale_var_weight: 0.0
+  consistency_scale_start_step: 10000
+  consistency_loss_interval: 4
+  consistency_loss_max_overlap_blocks: 32
+  center_anchor_weight_initial: 0.0
+  center_anchor_weight_final: 0.0
+  center_anchor_decay_steps: 50000
+  scale_anchor_weight_initial: 0.0
+  scale_anchor_weight_final: 0.0
+  scale_anchor_decay_start: 0
+  scale_anchor_decay_end: 50000
+  freeze_encoder: false
+  freeze_decider: false
+  freeze_head: false
+
+checkpointing:
+  every_n_train_steps: 9375

@@ -1,0 +1,27 @@
+# Ultrasound voxel-based dataset configuration
+
+defaults:
+  - base_dataset
+  - view_sampler: arbitrary
+
+# Dataset name (must match DATASETS dict in src/dataset/__init__.py)
+name: ultrasound
+
+# Image dimensions (required by DatasetCfgCommon)
+original_image_shape: [320, 176]
+input_image_shape: [320, 176]
+
+# Root directory containing ultrasound data
+root: /path/to/your/data
+
+# Patch directory name (relative to root)
+patch_dir: patches_pose_slice
+
+# Maximum number of views to load (None = load all)
+max_views: null
+
+# Target resolution for images [height, width]
+target_res: [320, 176]
+
+# View sampler configuration
+cameras_are_circular: false

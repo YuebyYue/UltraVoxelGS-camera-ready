@@ -1,0 +1,53 @@
+# @package _global_
+
+defaults:
+  - /dataset@_group_.ultrasound: ultrasound
+  - override /model/encoder: noposplat  # 复用现有 encoder
+  - override /model/encoder/backbone: croco
+  - override /loss: [mse, lpips]
+
+wandb:
+  name: ultrasound_voxel
+  tags: [ultrasound, voxel-based]
+
+model:
+  encoder:
+    # 保持所有现有参数
+    gs_params_head_type: linear
+    pose_free: true
+    intrinsics_embed_loc: none  # voxel 不需要 intrinsics embed
+    intrinsics_embed_type: token
+    pretrained_weights: ''
+    
+    # Backbone 配置
+    backbone:
+      patch_embed_cls: 'PatchEmbedVoxel'  # 使用 voxel patch embedding
+      
+  decoder:
+    make_scale_invariant: true
+
+dataset:
+  ultrasound:
+    view_sampler:
+      warm_up_steps: 9375
+    root: /path/to/your/data
+    patch_dir: blocks_intersection_method  # Updated to match build_blocks_intersection_method.py output
+    target_res: [160, 88]
+    fixed_view_id: null                    # null=random mode, integer=fixed view for testing
+    blocks_method: intersection            # "intersection" or "patch" - determines {view_id}_{method}.json loading
+
+optimizer:
+  lr: 2e-4
+  warm_up_steps: 125
+  backbone_lr_multiplier: 0.1
+
+data_loader:
+  train:
+    batch_size: 16
+
+trainer:
+  max_steps: 18751
+  val_check_interval: 50
+
+checkpointing:
+  every_n_train_steps: 9375

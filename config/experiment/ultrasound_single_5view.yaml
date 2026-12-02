@@ -1,0 +1,50 @@
+# @package _global_
+
+defaults:
+  - /dataset@_group_.ultrasound: ultrasound_multi
+  - override /model/encoder: noposplat_single  # Use single-view encoder
+  - override /model/encoder/backbone: croco_single  # Use single-view backbone
+  - override /loss: [mse]
+
+wandb:
+  name: ultrasound_voxel_5view
+  tags: [ultrasound, voxel-based, multi-view-5]
+
+model:
+  encoder:
+    # Single-view specific settings
+    gs_params_head_type: linear
+    pose_free: true
+    intrinsics_embed_loc: none
+    intrinsics_embed_type: token
+    pretrained_weights: ''
+    
+    # Backbone configuration
+    backbone:
+      patch_embed_cls: 'PatchEmbedVoxel'
+      
+  decoder:
+    make_scale_invariant: true
+
+dataset:
+  ultrasound:
+    num_views: 5  # 采样5个不同视图
+    view_sampler:
+      warm_up_steps: 9375
+    patch_dir: blocks_intersection_method
+    target_res: [160, 88]
+    fixed_view_id: null  # null=random mode
+    blocks_method: sdw_intersectioni
+
+optimizer:
+  lr: 1e-5
+  warm_up_steps: 5000
+  backbone_lr_multiplier: 0.1
+
+data_loader:
+  train:
+    batch_size: 4  # 减少批次大小以处理更多视图
+
+trainer:
+  max_steps: 100000
+  val_check_interval: 30
